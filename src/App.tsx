@@ -243,6 +243,129 @@ const CursorAnimation = () => {
   );
 };
 
+const PomodoroTimer = ({ setXp, setEnergy, autism }: { setXp: React.Dispatch<React.SetStateAction<number>>, setEnergy: React.Dispatch<React.SetStateAction<number>>, autism: AutismSettings }) => {
+  const [timeLeft, setTimeLeft] = useState(25 * 60);
+  const [isActive, setIsActive] = useState(false);
+  const [mode, setMode] = useState<'work' | 'shortBreak' | 'longBreak'>('work');
+  const [sessionsCompleted, setSessionsCompleted] = useState(0);
+
+  useEffect(() => {
+    let interval: any = null;
+    if (isActive && timeLeft > 0) {
+      interval = setInterval(() => {
+        setTimeLeft(prev => prev - 1);
+      }, 1000);
+    } else if (timeLeft === 0) {
+      setIsActive(false);
+      confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+      if (mode === 'work') {
+        setSessionsCompleted(prev => prev + 1);
+        setXp(prev => prev + 100);
+        setEnergy(prev => Math.max(0, prev - 10));
+        if ((sessionsCompleted + 1) % 4 === 0) {
+          setMode('longBreak');
+          setTimeLeft(15 * 60);
+        } else {
+          setMode('shortBreak');
+          setTimeLeft(5 * 60);
+        }
+      } else {
+        setMode('work');
+        setTimeLeft(25 * 60);
+        setEnergy(prev => Math.min(100, prev + 20));
+      }
+    }
+    return () => clearInterval(interval);
+  }, [isActive, timeLeft, mode, sessionsCompleted, setXp, setEnergy]);
+
+  const formatTime = (seconds: number) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+  };
+
+  const toggleTimer = () => setIsActive(!isActive);
+  const resetTimer = () => {
+    setIsActive(false);
+    if (mode === 'work') setTimeLeft(25 * 60);
+    else if (mode === 'shortBreak') setTimeLeft(5 * 60);
+    else setTimeLeft(15 * 60);
+  };
+
+  return (
+    <div className="p-12 max-w-4xl mx-auto space-y-12 relative z-10 flex flex-col items-center">
+      <h2 className={`text-6xl font-black tracking-tighter italic ${autism.enabled ? 'text-gray-900' : 'text-white'}`}>FOCUS ENGINE</h2>
+      
+      <div className={`p-16 rounded-[4rem] border-4 flex flex-col items-center gap-8 transition-all duration-500 ${
+        mode === 'work' ? 'bg-indigo-600/10 border-indigo-500/50 shadow-[0_0_50px_rgba(99,102,241,0.2)]' : 
+        mode === 'shortBreak' ? 'bg-emerald-500/10 border-emerald-500/50 shadow-[0_0_50px_rgba(16,185,129,0.2)]' : 
+        'bg-amber-500/10 border-amber-500/50 shadow-[0_0_50px_rgba(245,158,11,0.2)]'
+      }`}>
+        <div className="flex gap-4 mb-4">
+          {[
+            { id: 'work', label: 'WORK', time: 25 },
+            { id: 'shortBreak', label: 'SHORT BREAK', time: 5 },
+            { id: 'longBreak', label: 'LONG BREAK', time: 15 }
+          ].map(m => (
+            <button 
+              key={m.id}
+              onClick={() => {
+                setMode(m.id as any);
+                setTimeLeft(m.time * 60);
+                setIsActive(false);
+              }}
+              className={`px-6 py-2 rounded-full text-[10px] font-black tracking-widest transition-all ${mode === m.id ? 'bg-white text-black' : 'bg-white/5 text-white/40 hover:bg-white/10'}`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+
+        <motion.div 
+          key={timeLeft}
+          initial={{ scale: 0.9, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          className="text-[10rem] font-black leading-none tracking-tighter tabular-nums"
+        >
+          {formatTime(timeLeft)}
+        </motion.div>
+
+        <div className="flex gap-6">
+          <button 
+            onClick={toggleTimer}
+            className={`w-24 h-24 rounded-full flex items-center justify-center transition-all hover:scale-110 active:scale-95 ${
+              isActive ? 'bg-red-500 shadow-[0_0_30px_rgba(239,68,68,0.5)]' : 'bg-emerald-500 shadow-[0_0_30px_rgba(16,185,129,0.5)]'
+            }`}
+          >
+            {isActive ? <Pause className="w-10 h-10 fill-white" /> : <Play className="w-10 h-10 fill-white translate-x-1" />}
+          </button>
+          <button 
+            onClick={resetTimer}
+            className="w-24 h-24 rounded-full bg-white/10 border border-white/20 flex items-center justify-center hover:bg-white/20 transition-all"
+          >
+            <RefreshCw className="w-8 h-8" />
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-3 gap-8 w-full">
+        <div className={`p-8 rounded-[2.5rem] border text-center ${autism.enabled ? 'bg-white border-gray-200' : 'bg-white/5 border-white/10'}`}>
+          <p className="text-3xl font-black text-indigo-400">{sessionsCompleted}</p>
+          <p className="text-[10px] font-bold uppercase tracking-widest text-white/40">Sessions</p>
+        </div>
+        <div className={`p-8 rounded-[2.5rem] border text-center ${autism.enabled ? 'bg-white border-gray-200' : 'bg-white/5 border-white/10'}`}>
+          <p className="text-3xl font-black text-emerald-400">{sessionsCompleted * 25}m</p>
+          <p className="text-[10px] font-bold uppercase tracking-widest text-white/40">Focus Time</p>
+        </div>
+        <div className={`p-8 rounded-[2.5rem] border text-center ${autism.enabled ? 'bg-white border-gray-200' : 'bg-white/5 border-white/10'}`}>
+          <p className="text-3xl font-black text-amber-400">{sessionsCompleted * 100}</p>
+          <p className="text-[10px] font-bold uppercase tracking-widest text-white/40">XP Gained</p>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 export default function App() {
   // --- State ---
   const [activeMode, setActiveMode] = useState<Mode | 'home'>('home');
@@ -1129,129 +1252,6 @@ export default function App() {
     </div>
   );
 
-  const renderPomodoro = () => {
-    const [timeLeft, setTimeLeft] = useState(25 * 60);
-    const [isActive, setIsActive] = useState(false);
-    const [mode, setMode] = useState<'work' | 'shortBreak' | 'longBreak'>('work');
-    const [sessionsCompleted, setSessionsCompleted] = useState(0);
-
-    useEffect(() => {
-      let interval: any = null;
-      if (isActive && timeLeft > 0) {
-        interval = setInterval(() => {
-          setTimeLeft(prev => prev - 1);
-        }, 1000);
-      } else if (timeLeft === 0) {
-        setIsActive(false);
-        confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
-        if (mode === 'work') {
-          setSessionsCompleted(prev => prev + 1);
-          setXp(prev => prev + 100);
-          setEnergy(prev => Math.max(0, prev - 10));
-          if ((sessionsCompleted + 1) % 4 === 0) {
-            setMode('longBreak');
-            setTimeLeft(15 * 60);
-          } else {
-            setMode('shortBreak');
-            setTimeLeft(5 * 60);
-          }
-        } else {
-          setMode('work');
-          setTimeLeft(25 * 60);
-          setEnergy(prev => Math.min(100, prev + 20));
-        }
-      }
-      return () => clearInterval(interval);
-    }, [isActive, timeLeft, mode, sessionsCompleted]);
-
-    const formatTime = (seconds: number) => {
-      const mins = Math.floor(seconds / 60);
-      const secs = seconds % 60;
-      return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-    };
-
-    const toggleTimer = () => setIsActive(!isActive);
-    const resetTimer = () => {
-      setIsActive(false);
-      if (mode === 'work') setTimeLeft(25 * 60);
-      else if (mode === 'shortBreak') setTimeLeft(5 * 60);
-      else setTimeLeft(15 * 60);
-    };
-
-    return (
-      <div className="p-12 max-w-4xl mx-auto space-y-12 relative z-10 flex flex-col items-center">
-        <h2 className={`text-6xl font-black tracking-tighter italic ${autism.enabled ? 'text-gray-900' : 'text-white'}`}>FOCUS ENGINE</h2>
-        
-        <div className={`p-16 rounded-[4rem] border-4 flex flex-col items-center gap-8 transition-all duration-500 ${
-          mode === 'work' ? 'bg-indigo-600/10 border-indigo-500/50 shadow-[0_0_50px_rgba(99,102,241,0.2)]' : 
-          mode === 'shortBreak' ? 'bg-emerald-500/10 border-emerald-500/50 shadow-[0_0_50px_rgba(16,185,129,0.2)]' : 
-          'bg-amber-500/10 border-amber-500/50 shadow-[0_0_50px_rgba(245,158,11,0.2)]'
-        }`}>
-          <div className="flex gap-4 mb-4">
-            {[
-              { id: 'work', label: 'WORK', time: 25 },
-              { id: 'shortBreak', label: 'SHORT BREAK', time: 5 },
-              { id: 'longBreak', label: 'LONG BREAK', time: 15 }
-            ].map(m => (
-              <button 
-                key={m.id}
-                onClick={() => {
-                  setMode(m.id as any);
-                  setTimeLeft(m.time * 60);
-                  setIsActive(false);
-                }}
-                className={`px-6 py-2 rounded-full text-[10px] font-black tracking-widest transition-all ${mode === m.id ? 'bg-white text-black' : 'bg-white/5 text-white/40 hover:bg-white/10'}`}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
-
-          <motion.div 
-            key={timeLeft}
-            initial={{ scale: 0.9, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            className="text-[10rem] font-black leading-none tracking-tighter tabular-nums"
-          >
-            {formatTime(timeLeft)}
-          </motion.div>
-
-          <div className="flex gap-6">
-            <button 
-              onClick={toggleTimer}
-              className={`w-24 h-24 rounded-full flex items-center justify-center transition-all hover:scale-110 active:scale-95 ${
-                isActive ? 'bg-red-500 shadow-[0_0_30px_rgba(239,68,68,0.5)]' : 'bg-emerald-500 shadow-[0_0_30px_rgba(16,185,129,0.5)]'
-              }`}
-            >
-              {isActive ? <Pause className="w-10 h-10 fill-white" /> : <Play className="w-10 h-10 fill-white translate-x-1" />}
-            </button>
-            <button 
-              onClick={resetTimer}
-              className="w-24 h-24 rounded-full bg-white/10 border border-white/20 flex items-center justify-center hover:bg-white/20 transition-all"
-            >
-              <RefreshCw className="w-8 h-8" />
-            </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-3 gap-8 w-full">
-          <div className={`p-8 rounded-[2.5rem] border text-center ${autism.enabled ? 'bg-white border-gray-200' : 'bg-white/5 border-white/10'}`}>
-            <p className="text-3xl font-black text-indigo-400">{sessionsCompleted}</p>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-white/40">Sessions</p>
-          </div>
-          <div className={`p-8 rounded-[2.5rem] border text-center ${autism.enabled ? 'bg-white border-gray-200' : 'bg-white/5 border-white/10'}`}>
-            <p className="text-3xl font-black text-emerald-400">{sessionsCompleted * 25}m</p>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-white/40">Focus Time</p>
-          </div>
-          <div className={`p-8 rounded-[2.5rem] border text-center ${autism.enabled ? 'bg-white border-gray-200' : 'bg-white/5 border-white/10'}`}>
-            <p className="text-3xl font-black text-amber-400">{sessionsCompleted * 100}</p>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-white/40">XP Gained</p>
-          </div>
-        </div>
-      </div>
-    );
-  };
-
   const renderClan = () => (
     <div className="p-12 max-w-4xl mx-auto space-y-12 relative z-10">
       <h2 className={`text-6xl font-black tracking-tighter italic ${autism.enabled ? 'text-gray-900' : 'text-white'}`}>STAR FLEET</h2>
@@ -1507,7 +1507,7 @@ export default function App() {
             {activeMode === 'lecture' && renderLecture()}
             {activeMode === 'converter' && renderConverter()}
             {activeMode === 'clan' && renderClan()}
-            {activeMode === 'pomodoro' && renderPomodoro()}
+            {activeMode === 'pomodoro' && <PomodoroTimer setXp={setXp} setEnergy={setEnergy} autism={autism} />}
             {activeMode === 'timetable' && renderTimetable()}
             {activeMode === 'minigame' && renderMiniGame()}
             {activeMode === 'report' && (
